@@ -1,0 +1,35 @@
+#!/bin/sh
+# uninstall_hooks.sh - Remove tmux-claude-monitor hooks from ~/.claude/settings.json
+set -eu
+
+settings_file="$HOME/.claude/settings.json"
+
+if ! command -v jq >/dev/null 2>&1; then
+    echo "error: jq is required but not found in PATH" >&2
+    exit 1
+fi
+
+if [ ! -f "$settings_file" ]; then
+    echo "no settings file at $settings_file; nothing to uninstall"
+    exit 0
+fi
+
+removed_before=$(jq '[
+    (.hooks.UserPromptSubmit // []),
+    (.hooks.Stop             // []),
+    (.hooks.Notification     // [])
+] | add // [] | map(select(."tmux-claude-monitor" == true)) | length' "$settings_file")
+
+tmp="$settings_file.new"
+jq '
+    if .hooks then
+        .hooks |= (
+            (if .UserPromptSubmit then .UserPromptSubmit |= map(select(."tmux-claude-monitor" != true)) else . end)
+            | (if .Stop             then .Stop             |= map(select(."tmux-claude-monitor" != true)) else . end)
+            | (if .Notification     then .Notification     |= map(select(."tmux-claude-monitor" != true)) else . end)
+        )
+    else . end
+' "$settings_file" > "$tmp"
+mv "$tmp" "$settings_file"
+
+echo "removed $removed_before tmux-claude-monitor hook entries from $settings_file"

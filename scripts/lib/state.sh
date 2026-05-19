@@ -1,0 +1,103 @@
+#!/usr/bin/env sh
+# state.sh - Read/write pane state JSON files.
+#
+# Each tmux pane gets one JSON file at:
+#   ~/.cache/tmux-claude/<pane_id>.json
+#
+# Fields: pane_id, state, ts, prompt, cwd, branch.
+# Sourceable: no top-level side effects, no `set -e`.
+
+# state_dir()
+# Print the cache directory path, ensuring it exists.
+state_dir() {
+    dir="$HOME/.cache/tmux-claude"
+    [ -d "$dir" ] || mkdir -p "$dir" 2>/dev/null
+    printf '%s\n' "$dir"
+}
+
+# state_path(pane_id)
+# Print the JSON file path for a given pane id.
+state_path() {
+    pane_id="$1"
+    printf '%s/%s.json\n' "$(state_dir)" "$pane_id"
+}
+
+# state_write(pane_id, state, prompt, cwd, branch)
+# Atomically write JSON state for a pane. Empty args become empty strings.
+# Uses jq to safely encode all string fields. ts is set to current epoch.
+state_write() {
+    pane_id="$1"
+    state="$2"
+    prompt="${3:-}"
+    cwd="${4:-}"
+    branch="${5:-}"
+
+    if [ -z "$pane_id" ]; then
+        echo "state_write: pane_id required" >&2
+        return 1
+    fi
+
+    file="$(state_path "$pane_id")"
+    tmp="${file}.tmp.$$"
+    ts="$(date +%s)"
+
+    jq -n \
+        --arg pane_id "$pane_id" \
+        --arg state   "$state" \
+        --argjson ts  "$ts" \
+        --arg prompt  "$prompt" \
+        --arg cwd     "$cwd" \
+        --arg branch  "$branch" \
+        '{pane_id:$pane_id, state:$state, ts:$ts, prompt:$prompt, cwd:$cwd, branch:$branch}' \
+        > "$tmp" 2>/dev/null || {
+            rm -f "$tmp"
+            return 1
+        }
+
+    mv "$tmp" "$file"
+}
+
+# state_read(pane_id)
+# Print the JSON file contents. Silent if missing.
+state_read() {
+    pane_id="$1"
+    file="$(state_path "$pane_id")"
+    [ -f "$file" ] && cat "$file"
+}
+
+# state_delete(pane_id)
+# Remove the JSON file for a pane.
+state_delete() {
+    pane_id="$1"
+    file="$(state_path "$pane_id")"
+    rm -f "$file"
+}
+
+# state_set_name(pane_id, name)
+# Merge a display name into an existing state file without touching other fields.
+# Creates a minimal state file if none exists yet.
+state_set_name() {
+    _ssn_pane="$1"
+    _ssn_name="$2"
+    [ -n "$_ssn_pane" ] && [ -n "$_ssn_name" ] || return 0
+    _ssn_file="$(state_path "$_ssn_pane")"
+    _ssn_tmp="${_ssn_file}.tmp.$$"
+    if [ -f "$_ssn_file" ]; then
+        jq --arg name "$_ssn_name" '. + {name: $name}' "$_ssn_file" > "$_ssn_tmp" 2>/dev/null \
+            && mv "$_ssn_tmp" "$_ssn_file" || rm -f "$_ssn_tmp"
+    else
+        jq -n --arg pane "$_ssn_pane" --arg name "$_ssn_name" --argjson ts "$(date +%s)" \
+            '{pane_id:$pane,state:"idle",ts:$ts,name:$name,prompt:"",cwd:"",branch:""}' \
+            > "$_ssn_tmp" 2>/dev/null && mv "$_ssn_tmp" "$_ssn_file" || rm -f "$_ssn_tmp"
+    fi
+}
+
+# state_field(pane_id, field)
+# Print a single field value from the pane's JSON.
+state_field() {
+    pane_id="$1"
+    field="$2"
+    file="$(state_path "$pane_id")"
+    [ -f "$file" ] || return 0
+    jq -r --arg f "$field" '.[$f] // ""' "$file" 2>/dev/null
+}
