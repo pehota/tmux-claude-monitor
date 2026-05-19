@@ -51,23 +51,27 @@ find_claude_panes() {
 
     END {
         # For each claude pid, walk ancestors to find which pane owns it.
+        # Store the claude pid on the pane so callers can query its env.
         split("", matched)
+        split("", pane_claude_pid)
         for (cpid in is_claude) {
             cur = cpid
             depth = 0
             while (cur != "" && cur != "1" && depth < 10) {
                 if (cur in pane_by_pid) {
-                    matched[pane_by_pid[cur]] = 1
+                    idx = pane_by_pid[cur]
+                    matched[idx] = 1
+                    pane_claude_pid[idx] = cpid
                     break
                 }
                 cur = ppid[cur]
                 depth++
             }
         }
-        # Emit matched panes
+        # Emit matched panes: pane_id, pane_pid, cwd, claude_pid
         for (i = 1; i <= pane_count; i++) {
             if (i in matched)
-                printf "%s\t%s\t%s\n", panes[i], pane_pid[i], pane_cwd[i]
+                printf "%s\t%s\t%s\t%s\n", panes[i], pane_pid[i], pane_cwd[i], pane_claude_pid[i]
         }
     }
     '

@@ -42,6 +42,7 @@ install_event() {
 }
 
 echo "installing hooks into $settings_file:"
+install_event SessionStart     on_session_start.sh
 install_event UserPromptSubmit on_prompt_submit.sh
 install_event Stop             on_stop.sh
 install_event Notification     on_notification.sh
@@ -49,6 +50,7 @@ install_event Notification     on_notification.sh
 echo ""
 echo "summary of tmux-claude-monitor entries:"
 jq '{
+    SessionStart:     (.hooks.SessionStart     // [] | map(select(."tmux-claude-monitor" == true))),
     UserPromptSubmit: (.hooks.UserPromptSubmit // [] | map(select(."tmux-claude-monitor" == true))),
     Stop:             (.hooks.Stop             // [] | map(select(."tmux-claude-monitor" == true))),
     Notification:     (.hooks.Notification     // [] | map(select(."tmux-claude-monitor" == true)))

@@ -24,7 +24,8 @@ tmp="$settings_file.new"
 jq '
     if .hooks then
         .hooks |= (
-            (if .UserPromptSubmit then .UserPromptSubmit |= map(select(."tmux-claude-monitor" != true)) else . end)
+            (if .SessionStart     then .SessionStart     |= map(select(."tmux-claude-monitor" != true)) else . end)
+            | (if .UserPromptSubmit then .UserPromptSubmit |= map(select(."tmux-claude-monitor" != true)) else . end)
             | (if .Stop             then .Stop             |= map(select(."tmux-claude-monitor" != true)) else . end)
             | (if .Notification     then .Notification     |= map(select(."tmux-claude-monitor" != true)) else . end)
         )
