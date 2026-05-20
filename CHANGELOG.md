@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/);
 this project follows [Semantic Versioning](https://semver.org/).
 
+## [0.1.2] - 2026-05-20
+
+### Fixed
+
+- strip newlines from prompt before TSV output
+
 ## [0.1.1] - 2026-05-20
 
 ### Fixed
