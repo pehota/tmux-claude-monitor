@@ -84,6 +84,34 @@ the state files. Stale files (panes that no longer exist) get cleaned up by
 
 See [`docs/architecture.md`](docs/architecture.md) for a detailed diagram.
 
+## Publishing a release
+
+`scripts/publish.sh` automates versioning and tagging. It scans
+[conventional-commit](https://www.conventionalcommits.org/) subjects since
+the last `v*` tag and chooses the bump:
+
+| Commit prefix | Bump | Notes |
+|---|---|---|
+| `feat!:` / `fix!:` / `BREAKING CHANGE:` in body | **major** | `vX.0.0` |
+| `feat:` | **minor** | `v0.X.0` |
+| `fix:` | **patch** | `v0.0.X` |
+| `chore:` / `docs:` / `refactor:` / `perf:` / `test:` | none | ignored unless paired with the above |
+
+Then it generates a new `CHANGELOG.md` section, commits, tags, and pushes.
+
+```sh
+./scripts/publish.sh --dry-run   # preview the bump + changelog
+./scripts/publish.sh             # interactive: publish / abort / edit version
+./scripts/publish.sh --yes       # skip the prompt (for CI)
+```
+
+The interactive prompt is `y / n / e`. `e` lets you type a different version
+(e.g. to jump to `1.0.0`); the changelog section is regenerated with that
+version and the plan is re-shown for confirmation.
+
+The script refuses to run on a dirty working tree and exits cleanly if no
+semver-impacting commits exist since the last tag.
+
 ## Troubleshooting
 
 - **Picker shows nothing.** No Claude Code is running in any pane (the plugin
