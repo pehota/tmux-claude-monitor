@@ -86,6 +86,20 @@ the state files. Stale files (panes that no longer exist) get cleaned up by
 
 See [`docs/architecture.md`](docs/architecture.md) for a detailed diagram.
 
+## Contributing
+
+Commits must follow [Conventional Commits](https://www.conventionalcommits.org/)
+— `scripts/publish.sh` derives semver bumps from the subjects. A `commit-msg`
+hook in `scripts/git-hooks/` enforces this locally. Enable it once per clone:
+
+```sh
+git config core.hooksPath scripts/git-hooks
+```
+
+(Git refuses to auto-run hooks from a fresh clone for security reasons, so
+this step is unavoidably manual — it's a single command, then every commit is
+checked.)
+
 ## Publishing a release
 
 `scripts/publish.sh` automates versioning and tagging. It scans
