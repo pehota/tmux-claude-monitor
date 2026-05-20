@@ -1,0 +1,20 @@
+# Changelog
+
+All notable changes to this project are documented here.
+Format based on [Keep a Changelog](https://keepachangelog.com/);
+this project follows [Semantic Versioning](https://semver.org/).
+
+## [0.0.1] - 2026-05-20
+
+### Added
+
+- add publish.sh for conventional-commit driven releases
+- auto-install hooks on first plugin load
+- color-code state in picker and stop notifications from clobbering idle
+- add session name detection and SessionStart hook
+- initial commit
+
+### Fixed
+
+- read session_id from hook payload instead of stale env var
+
