@@ -75,3 +75,14 @@ pane_id="${selection%%	*}"
 tmux switch-client -t "$pane_id" 2>/dev/null
 tmux select-pane -t "$pane_id" 2>/dev/null
 tmux set-option -t "$pane_id" -u @claude_done 2>/dev/null
+
+# If the pane was in "waiting", clear it to "idle" as part of the user's
+# acknowledgement — Claude Code doesn't fire a hook for some interactive
+# declines (e.g. AskUserQuestion ESC), so without this the state would
+# stick at "waiting" forever.
+. "$SCRIPT_DIR/lib/state.sh" 2>/dev/null && {
+    current_state="$(state_field "$pane_id" state 2>/dev/null)"
+    if [ "$current_state" = "waiting" ]; then
+        state_set_state "$pane_id" "idle" 2>/dev/null || true
+    fi
+}

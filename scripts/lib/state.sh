@@ -73,6 +73,26 @@ state_delete() {
     rm -f "$file"
 }
 
+# state_set_state(pane_id, new_state)
+# Merge a new state value into the existing JSON, preserving other fields.
+# Creates a minimal state file if none exists.
+state_set_state() {
+    _sss_pane="$1"
+    _sss_state="$2"
+    [ -n "$_sss_pane" ] && [ -n "$_sss_state" ] || return 0
+    _sss_file="$(state_path "$_sss_pane")"
+    _sss_tmp="${_sss_file}.tmp.$$"
+    if [ -f "$_sss_file" ]; then
+        jq --arg s "$_sss_state" --argjson ts "$(date +%s)" \
+            '. + {state:$s, ts:$ts}' "$_sss_file" > "$_sss_tmp" 2>/dev/null \
+            && mv "$_sss_tmp" "$_sss_file" || rm -f "$_sss_tmp"
+    else
+        jq -n --arg pane "$_sss_pane" --arg s "$_sss_state" --argjson ts "$(date +%s)" \
+            '{pane_id:$pane,state:$s,ts:$ts,name:"",prompt:"",cwd:"",branch:""}' \
+            > "$_sss_tmp" 2>/dev/null && mv "$_sss_tmp" "$_sss_file" || rm -f "$_sss_tmp"
+    fi
+}
+
 # state_set_name(pane_id, name)
 # Merge a display name into an existing state file without touching other fields.
 # Creates a minimal state file if none exists yet.

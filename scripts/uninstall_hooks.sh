@@ -24,10 +24,17 @@ tmp="$settings_file.new"
 jq '
     if .hooks then
         .hooks |= (
-            (if .SessionStart     then .SessionStart     |= map(select(."tmux-claude-monitor" != true)) else . end)
-            | (if .UserPromptSubmit then .UserPromptSubmit |= map(select(."tmux-claude-monitor" != true)) else . end)
-            | (if .Stop             then .Stop             |= map(select(."tmux-claude-monitor" != true)) else . end)
-            | (if .Notification     then .Notification     |= map(select(."tmux-claude-monitor" != true)) else . end)
+            (if .SessionStart        then .SessionStart        |= map(select(."tmux-claude-monitor" != true)) else . end)
+            | (if .UserPromptSubmit    then .UserPromptSubmit    |= map(select(."tmux-claude-monitor" != true)) else . end)
+            | (if .Stop                then .Stop                |= map(select(."tmux-claude-monitor" != true)) else . end)
+            | (if .Notification        then .Notification        |= map(select(."tmux-claude-monitor" != true)) else . end)
+            | (if .PreToolUse          then .PreToolUse          |= map(select(."tmux-claude-monitor" != true)) else . end)
+            | (if .PostToolUse         then .PostToolUse         |= map(select(."tmux-claude-monitor" != true)) else . end)
+            | (if .PostToolUseFailure  then .PostToolUseFailure  |= map(select(."tmux-claude-monitor" != true)) else . end)
+            | (if .PermissionRequest   then .PermissionRequest   |= map(select(."tmux-claude-monitor" != true)) else . end)
+            | (if .PermissionDenied    then .PermissionDenied    |= map(select(."tmux-claude-monitor" != true)) else . end)
+            | (if .Elicitation         then .Elicitation         |= map(select(."tmux-claude-monitor" != true)) else . end)
+            | (if .ElicitationResult   then .ElicitationResult   |= map(select(."tmux-claude-monitor" != true)) else . end)
         )
     else . end
 ' "$settings_file" > "$tmp"

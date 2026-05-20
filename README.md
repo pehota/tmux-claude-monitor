@@ -70,9 +70,11 @@ For a fully nuclear uninstall (also clears runtime state and the TPM symlink):
 
 Two decoupled layers sharing files in `~/.cache/tmux-claude/`:
 
-- **Claude side** — four hooks (`SessionStart`, `UserPromptSubmit`, `Stop`,
-  `Notification`) write per-pane JSON state on lifecycle events. Each file is
-  named `%N.json` where `%N` is the tmux pane id (from `$TMUX_PANE`).
+- **Claude side** — nine hooks (`SessionStart`, `UserPromptSubmit`, `Stop`,
+  `Notification`, `PreToolUse`, `PostToolUse`, `PostToolUseFailure`,
+  `PermissionRequest`, `PermissionDenied`) write per-pane JSON state on
+  lifecycle events. Each file is named `%N.json` where `%N` is the tmux pane
+  id (from `$TMUX_PANE`).
 - **Tmux side** — `status_line.sh` polls those files on every status-interval
   tick and emits the indicator. `picker.sh` reads them on demand for the fzf
   popup. `detect.sh` finds claude processes by joining `tmux list-panes` with
@@ -121,7 +123,7 @@ semver-impacting commits exist since the last tag.
 - **A pane shows `unknown`.** The session predates the hook install. Submit
   any prompt to fire a hook and populate the state.
 - **Hooks not firing.** Confirm `jq '.hooks' ~/.claude/settings.json` lists
-  the four event entries tagged `"tmux-claude-monitor": true`. If not,
+  the nine event entries tagged `"tmux-claude-monitor": true`. If not,
   re-run `scripts/install_hooks.sh` manually.
 
 ## File layout
@@ -136,10 +138,15 @@ scripts/
   install_hooks.sh              # jq-merge hooks into ~/.claude/settings.json
   uninstall_hooks.sh            # remove them
   hooks/
-    on_session_start.sh         # capture session name
+    on_session_start.sh         # state = idle, capture session name
     on_prompt_submit.sh         # state = working
     on_stop.sh                  # state = idle, bell
-    on_notification.sh          # state = waiting (only if mid-task)
+    on_notification.sh          # passive notification, attention flag only
+    on_pre_tool_use.sh          # state = waiting (only AskUserQuestion)
+    on_post_tool_use.sh         # state = working
+    on_post_tool_use_failure.sh # state = idle
+    on_permission_request.sh    # state = waiting
+    on_permission_denied.sh     # state = idle
   lib/
     state.sh                    # JSON read/write helpers
     panes.sh                    # tmux↔ps process-tree join
