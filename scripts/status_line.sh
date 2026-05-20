@@ -42,7 +42,7 @@ if [ "$total" -eq 0 ]; then
 fi
 
 if [ "$attn" -gt 0 ]; then
-    printf '󰚩 %d (%d!)' "$total" "$attn"
+    printf '#[fg=red,bold]󰂞 %d (%d!)#[default]' "$total" "$attn"
 else
     printf '󰚩 %d' "$total"
 fi
