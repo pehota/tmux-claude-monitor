@@ -16,11 +16,14 @@ branch=$(git -C "$cwd" rev-parse --abbrev-ref HEAD 2>/dev/null || true)
 
 state_write "$TMUX_PANE" "working" "$prompt" "$cwd" "$branch" 2>/dev/null || true
 
-# Capture Claude session slug as display name (once per session).
-if [ -n "$CLAUDE_CODE_SESSION_ID" ]; then
+# Capture session name. Prefer session_id from the payload over env var
+# because env vars can be inherited and stale across sessions.
+session_id=$(printf '%s' "$payload" | jq -r '.session_id // ""' 2>/dev/null)
+[ -z "$session_id" ] && session_id="$CLAUDE_CODE_SESSION_ID"
+
+if [ -n "$session_id" ]; then
     _proj="$(printf '%s' "$cwd" | tr '/' '-')"
-    _jsonl="$HOME/.claude/projects/${_proj}/${CLAUDE_CODE_SESSION_ID}.jsonl"
-    # Use awk (not grep) to avoid ripgrep alias mangling the output
+    _jsonl="$HOME/.claude/projects/${_proj}/${session_id}.jsonl"
     _name="$(awk -F'"customTitle":"' '/"customTitle":/{split($2,a,"\""); print a[1]; exit}' "$_jsonl" 2>/dev/null || true)"
     [ -z "$_name" ] && _name="$(awk -F'"slug":"' '/"slug":/{split($2,a,"\""); print a[1]; exit}' "$_jsonl" 2>/dev/null || true)"
     [ -n "$_name" ] && state_set_name "$TMUX_PANE" "$_name" 2>/dev/null || true

@@ -16,48 +16,30 @@ trap 'rm -f "$panes_tmp"' EXIT INT HUP TERM
 find_claude_panes > "$panes_tmp"
 
 # One ps eww call for all pids → pid→session_id map in a temp file
-ps_env_tmp="${TMPDIR:-/tmp}/tmux-claude-psenv.$$"
-trap 'rm -f "$panes_tmp" "$ps_env_tmp"' EXIT INT HUP TERM
 
-# Use claude_pid (col 4) not pane_pid (col 2) — CLAUDE_CODE_SESSION_ID is on the claude process
+# One ps call captures args for all claude pids (used for -n name parsing)
 _all_pids="$(awk -F'\t' 'NF>=4{printf "%s,",$4}' "$panes_tmp" | sed 's/,$//')"
 _ps_args_snap=""
 if [ -n "$_all_pids" ]; then
-    _ps_raw="$(ps eww -p "$_all_pids" -o pid=,args= 2>/dev/null)"
-    # pid→session_id map
-    printf '%s\n' "$_ps_raw" \
-        | awk '{pid=$1; for(i=2;i<=NF;i++) if(index($i,"CLAUDE_CODE_SESSION_ID=")>0){split($i,a,"="); print pid"\t"a[2]; break}}' \
-        > "$ps_env_tmp"
-    # pid→args map (for -n flag parsing)
-    _ps_args_snap="$(printf '%s\n' "$_ps_raw" | awk '{pid=$1; $1=""; sub(/^ /,""); print pid"\t"$0}')"
+    _ps_args_snap="$(ps -p "$_all_pids" -o pid=,args= 2>/dev/null \
+        | awk '{pid=$1; $1=""; sub(/^ /,""); print pid"\t"$0}')"
 fi
 
 # session_name_for_pid(pid, cwd)
-# 1. Try reading -n flag directly from process args (most reliable).
-# 2. Fall back to CLAUDE_CODE_SESSION_ID env → customTitle in jsonl.
+# Only resolves explicit `claude -n <name>` from process args.
+# Auto-generated slugs are written to the state file by the SessionStart hook;
+# we don't try to resolve them here because there's no reliable way to map a
+# running pid to its session jsonl without trusting an env var that can be
+# inherited (CLAUDE_CODE_SESSION_ID).
 session_name_for_pid() {
-    _snp_pid="$1"; _snp_cwd="$2"
-
-    # Direct args parse: "claude -n <name>" or "claude --name <name>"
-    _args="$(awk -F'\t' -v p="$_snp_pid" '$1==p{print $2; exit}' "$ps_env_tmp" 2>/dev/null)"
-    # ps_env_tmp only has session IDs; get args separately from ps snapshot
-    _pargs="$(printf '%s\n' "$_ps_args_snap" | awk -v p="$_snp_pid" '$1==p{$1=""; sub(/^ /,""); print; exit}')"
+    _snp_pid="$1"
+    _pargs="$(printf '%s\n' "$_ps_args_snap" | awk -F'\t' -v p="$_snp_pid" '$1==p{print $2; exit}')"
     case "$_pargs" in
         *" -n "*|*" --name "*)
-            _sname="$(printf '%s' "$_pargs" | sed 's/.*[[:space:]]-n[[:space:]]\([^ ]*\).*/\1/' 2>/dev/null)"
-            [ -n "$_sname" ] && [ "$_sname" != "$_pargs" ] && { printf '%s' "$_sname"; return 0; }
+            _sname="$(printf '%s' "$_pargs" | sed -E 's/.*[[:space:]](-n|--name)[[:space:]]+([^ ]+).*/\2/')"
+            [ -n "$_sname" ] && [ "$_sname" != "$_pargs" ] && printf '%s' "$_sname"
             ;;
     esac
-
-    # Fallback: session ID → jsonl customTitle
-    _session_id="$(awk -F'\t' -v p="$_snp_pid" '$1==p{print $2; exit}' "$ps_env_tmp" 2>/dev/null)"
-    [ -n "$_session_id" ] || return 0
-    _proj="$(printf '%s' "$_snp_cwd" | tr '/' '-')"
-    _jsonl="$HOME/.claude/projects/${_proj}/${_session_id}.jsonl"
-    [ -f "$_jsonl" ] || return 0
-    _sname="$(awk -F'"customTitle":"' '/"customTitle":/{split($2,a,"\""); print a[1]; exit}' "$_jsonl" 2>/dev/null)"
-    [ -z "$_sname" ] && _sname="$(awk -F'"slug":"' '/"slug":/{split($2,a,"\""); print a[1]; exit}' "$_jsonl" 2>/dev/null)"
-    printf '%s' "$_sname"
 }
 
 while IFS="	" read -r pane_id pid cwd claude_pid; do
