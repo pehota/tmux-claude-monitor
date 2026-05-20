@@ -16,8 +16,9 @@ branch=$(printf '%s' "$prior" | jq -r '.branch // ""' 2>/dev/null)
 [ -z "$branch" ] && branch=$(git -C "$cwd" rev-parse --abbrev-ref HEAD 2>/dev/null || true)
 
 state_write "$TMUX_PANE" "idle" "$prompt" "$cwd" "$branch" 2>/dev/null || true
+state_set_attn "$TMUX_PANE" 1 2>/dev/null || true
 
-tmux set-option -t "$TMUX_PANE" @claude_done 1 2>/dev/null || true
+
 tmux display-message -d 0 "claude done in $TMUX_PANE" 2>/dev/null || true
 
 # Audible bell

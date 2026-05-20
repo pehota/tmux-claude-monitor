@@ -4,7 +4,7 @@
 # Each tmux pane gets one JSON file at:
 #   ~/.cache/tmux-claude/<pane_id>.json
 #
-# Fields: pane_id, state, ts, prompt, cwd, branch.
+# Fields: pane_id, state, ts, prompt, cwd, branch, name, attn.
 # Sourceable: no top-level side effects, no `set -e`.
 
 # state_dir()
@@ -109,6 +109,28 @@ state_set_name() {
         jq -n --arg pane "$_ssn_pane" --arg name "$_ssn_name" --argjson ts "$(date +%s)" \
             '{pane_id:$pane,state:"idle",ts:$ts,name:$name,prompt:"",cwd:"",branch:""}' \
             > "$_ssn_tmp" 2>/dev/null && mv "$_ssn_tmp" "$_ssn_file" || rm -f "$_ssn_tmp"
+    fi
+}
+
+# state_set_attn(pane_id, 0|1)
+# Merge an "attn" boolean into the existing JSON, preserving other fields.
+# Single source of truth for "this pane needs the user's attention" — read by
+# both status_line.sh and picker.sh. Replaces the old @claude_done tmux option.
+state_set_attn() {
+    _sa_pane="$1"
+    _sa_val="$2"
+    [ -n "$_sa_pane" ] || return 0
+    case "$_sa_val" in 0|1) ;; *) return 0 ;; esac
+    _sa_file="$(state_path "$_sa_pane")"
+    _sa_tmp="${_sa_file}.tmp.$$"
+    if [ "$_sa_val" = "1" ]; then _sa_bool=true; else _sa_bool=false; fi
+    if [ -f "$_sa_file" ]; then
+        jq --argjson a "$_sa_bool" '. + {attn:$a}' "$_sa_file" > "$_sa_tmp" 2>/dev/null \
+            && mv "$_sa_tmp" "$_sa_file" || rm -f "$_sa_tmp"
+    else
+        jq -n --arg pane "$_sa_pane" --argjson a "$_sa_bool" --argjson ts "$(date +%s)" \
+            '{pane_id:$pane,state:"unknown",ts:$ts,attn:$a,name:"",prompt:"",cwd:"",branch:""}' \
+            > "$_sa_tmp" 2>/dev/null && mv "$_sa_tmp" "$_sa_file" || rm -f "$_sa_tmp"
     fi
 }
 

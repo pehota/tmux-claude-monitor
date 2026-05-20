@@ -25,19 +25,14 @@ for line in $panes; do
     [ -n "$pane_id" ] || continue
     total=$((total + 1))
 
-    # Read state field directly from the JSON file (fast: one jq call).
-    state=""
+    # Read state + attn from the JSON file (single jq call). This is the same
+    # source of truth picker.sh uses, so the icon can't drift out of sync.
     f="$cache_dir/$pane_id.json"
+    attn_flag=""
     if [ -f "$f" ]; then
-        state="$(jq -r '.state // ""' "$f" 2>/dev/null)"
+        attn_flag="$(jq -r '(if (.attn // false) then "1" else "" end)' "$f" 2>/dev/null)"
     fi
-
-    if [ "$state" = "idle" ] || [ "$state" = "waiting" ]; then
-        done_flag="$(tmux show-options -t "$pane_id" -v @claude_done 2>/dev/null)"
-        if [ -n "$done_flag" ]; then
-            attn=$((attn + 1))
-        fi
-    fi
+    [ -n "$attn_flag" ] && attn=$((attn + 1))
 done
 IFS="$IFS_BAK"
 

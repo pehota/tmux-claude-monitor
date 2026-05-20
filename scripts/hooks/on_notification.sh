@@ -12,7 +12,7 @@ HOOK_DIR=$(dirname "$0")
 payload=$(cat 2>/dev/null || true)
 message=$(printf '%s' "$payload" | jq -r '.message // ""' 2>/dev/null | cut -c1-200)
 
-tmux set-option -t "$TMUX_PANE" @claude_done 1 2>/dev/null || true
+state_set_attn "$TMUX_PANE" 1 2>/dev/null || true
 tmux display-message -d 0 "claude: $message" 2>/dev/null || true
 
 if command -v osascript >/dev/null 2>&1; then

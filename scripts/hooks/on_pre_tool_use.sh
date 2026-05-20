@@ -15,7 +15,7 @@ tool=$(printf '%s' "$payload" | jq -r '.tool_name // ""' 2>/dev/null)
 case "$tool" in
     AskUserQuestion)
         state_set_state "$TMUX_PANE" "waiting" 2>/dev/null || true
-        tmux set-option -t "$TMUX_PANE" @claude_done 1 2>/dev/null || true
+        state_set_attn "$TMUX_PANE" 1 2>/dev/null || true
         ;;
 esac
 

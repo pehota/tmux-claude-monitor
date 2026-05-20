@@ -47,9 +47,9 @@
 │   │   │  UserPromptSubmit   │         │    │   │ status_line.sh       │     │   │
 │   │   │  Stop               │         │    │   │  • find_claude_panes │     │   │
 │   │   │  Notification       │         │    │   │  • count total       │     │   │
-│   │   └──────────┬──────────┘         │    │   │  • count attn (idle  │     │   │
-│   │              │ env: $TMUX_PANE,   │    │   │    /waiting +        │     │   │
-│   │              │      $CLAUDE_CODE_ │    │   │    @claude_done)     │     │   │
+│   │   └──────────┬──────────┘         │    │   │  • count attn:       │     │   │
+│   │              │ env: $TMUX_PANE,   │    │   │    panes whose JSON  │     │   │
+│   │              │      $CLAUDE_CODE_ │    │   │    has .attn == true │     │   │
 │   │              │      SESSION_ID    │    │   │  • emit 󰚩 N (M!)     │     │   │
 │   │              │ stdin: JSON        │    │   └──────────┬───────────┘     │   │
 │   │              │  {prompt, cwd,     │    │              ▼                 │   │
@@ -78,7 +78,7 @@
 │           │ {                     │                                         │   │
 │           │   pane_id, state,     │                                         │   │
 │           │   ts, name, prompt,   │                                         │   │
-│           │   cwd, branch         │                                         │   │
+│           │   cwd, branch, attn   │                                         │   │
 │           │ }                     │                                         │   │
 │           └───────────────────────┘                                         │   │
 │                                                                             │   │
