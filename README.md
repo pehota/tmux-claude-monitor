@@ -19,7 +19,7 @@ normal status-interval tick.
 Via [TPM](https://github.com/tmux-plugins/tpm), add to `~/.tmux.conf`:
 
 ```tmux
-set -g @plugin 'user/tmux-claude-monitor'
+set -g @plugin 'pehota/tmux-claude-monitor'
 ```
 
 Then press `prefix + I` to fetch and source the plugin.
@@ -35,8 +35,9 @@ The plugin only knows about pane state because Claude Code tells it. Run:
 This merges `UserPromptSubmit`, `Stop`, and `Notification` hook entries into
 `~/.claude/settings.json` (a backup is written to
 `~/.claude/settings.json.bak.tmux-claude`). Re-running the installer is safe
+
 - entries are tagged with a `"tmux-claude-monitor": true` marker so they get
-replaced rather than duplicated.
+  replaced rather than duplicated.
 
 ## Configuration
 

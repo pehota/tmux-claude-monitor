@@ -34,3 +34,7 @@ jq '
 mv "$tmp" "$settings_file"
 
 echo "removed $removed_before tmux-claude-monitor hook entries from $settings_file"
+
+# Remove the auto-install marker so the plugin's .tmux entry can re-run the
+# installer next time tmux loads (e.g. if the user re-enables the plugin).
+rm -f "$HOME/.cache/tmux-claude/.installed"

@@ -28,5 +28,15 @@ MONITOR_KEY="$(tmux show-option -gv @claude-monitor-key)"
 tmux bind-key -N "Open Claude monitor picker" "$MONITOR_KEY" \
   "display-popup -E -w 80% -h 60% '$PLUGIN_DIR/scripts/picker.sh'"
 
-# Source library files (placeholder for now)
-# . "$PLUGIN_DIR/scripts/lib/utils.sh"
+# First-run hook installation. Touch a marker file after a successful install
+# so we don't re-run on every tmux reload. The uninstaller deletes this marker.
+INSTALL_MARKER="$HOME/.cache/tmux-claude/.installed"
+if [ ! -f "$INSTALL_MARKER" ] && [ -x "$PLUGIN_DIR/scripts/install_hooks.sh" ]; then
+    LOG="$HOME/.cache/tmux-claude/install.log"
+    if "$PLUGIN_DIR/scripts/install_hooks.sh" >"$LOG" 2>&1; then
+        touch "$INSTALL_MARKER"
+        tmux display-message -d 2000 "tmux-claude-monitor: hooks installed (~/.claude/settings.json)"
+    else
+        tmux display-message -d 4000 "tmux-claude-monitor: hook install FAILED — see $LOG"
+    fi
+fi
