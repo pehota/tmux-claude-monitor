@@ -12,12 +12,21 @@ message=$(printf '%s' "$payload" | jq -r '.message // ""' 2>/dev/null | cut -c1-
 
 # Preserve prior context.
 prior=$(state_read "$TMUX_PANE" 2>/dev/null || true)
+prior_state=$(printf '%s' "$prior" | jq -r '.state // ""' 2>/dev/null)
 prompt=$(printf '%s' "$prior" | jq -r '.prompt // ""' 2>/dev/null)
 cwd=$(printf '%s' "$prior" | jq -r '.cwd // ""' 2>/dev/null)
 [ -z "$cwd" ] && cwd="$PWD"
 branch=$(printf '%s' "$prior" | jq -r '.branch // ""' 2>/dev/null)
 
-state_write "$TMUX_PANE" "waiting" "${message:-$prompt}" "$cwd" "$branch" 2>/dev/null || true
+# Only flip to "waiting" if claude was mid-task (working). If state is already
+# "idle" (Stop fired), this Notification is a passive idle-reminder and the
+# done state is the correct semantic — don't clobber it. Always keep the
+# notification message visible in the prompt field for context.
+if [ "$prior_state" = "working" ]; then
+    state_write "$TMUX_PANE" "waiting" "${message:-$prompt}" "$cwd" "$branch" 2>/dev/null || true
+else
+    state_write "$TMUX_PANE" "${prior_state:-idle}" "${message:-$prompt}" "$cwd" "$branch" 2>/dev/null || true
+fi
 
 tmux set-option -t "$TMUX_PANE" @claude_done 1 2>/dev/null || true
 tmux display-message -d 0 "claude needs input in $TMUX_PANE: $message" 2>/dev/null || true

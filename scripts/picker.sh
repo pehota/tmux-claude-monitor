@@ -35,18 +35,37 @@ if [ -z "$rows" ]; then
     exit 0
 fi
 
+# ANSI colour table for state column
+ESC=$(printf '\033')
+RESET="${ESC}[0m"
+COL_WORKING="${ESC}[1;33m"    # bold yellow — actively running
+COL_IDLE="${ESC}[32m"         # green — done
+COL_WAITING="${ESC}[1;31m"    # bold red — blocked, needs you
+COL_UNKNOWN="${ESC}[90m"      # dim grey — no info
+
+colorize_state() {
+    case "$1" in
+        working)  printf '%sworking%s' "$COL_WORKING" "$RESET" ;;
+        idle)     printf '%sidle   %s' "$COL_IDLE"    "$RESET" ;;
+        waiting)  printf '%swaiting%s' "$COL_WAITING" "$RESET" ;;
+        *)        printf '%s%-7s%s'    "$COL_UNKNOWN" "${1:-unknown}" "$RESET" ;;
+    esac
+}
+
 display="$(printf '%s\n' "$rows" | while IFS="	" read -r pane_id pid cwd state branch task age; do
     base="${cwd##*/}"
     age_str="$(fmt_age "$age")"
+    state_str="$(colorize_state "$state")"
     printf '%s\t%s · %s · %s · %s · %s\n' \
-        "$pane_id" "$state" "${branch:-—}" "${base:-—}" "${task:-—}" "$age_str"
+        "$pane_id" "$state_str" "${branch:-—}" "${base:-—}" "${task:-—}" "$age_str"
 done)"
 
 selection="$(printf '%s\n' "$display" | fzf \
+    --ansi \
     --with-nth=2.. \
     --delimiter='	' \
     --prompt='claude pane > ' \
-    --header='state · branch · dir · task · age')"
+    --header='state    · branch · dir · task · age')"
 
 [ -n "$selection" ] || exit 0
 
