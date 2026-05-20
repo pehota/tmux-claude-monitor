@@ -53,7 +53,7 @@ while IFS="	" read -r pane_id pid cwd claude_pid; do
     json="$(state_read "$pane_id")"
     if [ -n "$json" ]; then
         _f="$(printf '%s' "$json" | jq -r \
-            '[(.state//"unknown"), (if (.name//"")!="" then .name else (.prompt//""| .[0:60]) end), ((.ts//0)|tostring)]|join("\t")' \
+            '[(.state//"unknown"), (if (.name//"")!="" then .name else (.prompt//"" | gsub("[\\n\\r\\t]";" ") | .[0:60]) end), ((.ts//0)|tostring)]|join("\t")' \
             2>/dev/null)"
         state="${_f%%	*}"; _f="${_f#*	}"
         task="${_f%%	*}"; ts="${_f#*	}"
