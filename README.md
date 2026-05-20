@@ -1,67 +1,54 @@
 # tmux-claude-monitor
 
-A tmux plugin that surfaces the live status of every Claude Code pane in your
-tmux status line and gives you a popup picker (powered by `fzf`) to jump
-straight to whichever session needs attention. Idle, working, and
-notification states are tracked via Claude Code hooks that write small state
-files to `$XDG_RUNTIME_DIR` (or `/tmp`), and tmux polls those files on its
-normal status-interval tick.
+A tmux plugin that shows you, at a glance, what every Claude Code session in
+your tmux is doing — and lets you jump straight to the one that needs you.
+
+```
+status bar:  󰚩 4 (1!)        ← 4 claude panes, 1 needs attention
+picker (prefix+C):
+  working · main   · core-services    · fix-auth-bug      · 2m ago
+  waiting · dev    · admin-frontend   · upload-pdf-flow   · 12s ago     ← (1!)
+  idle    · main   · tmux-claude…     · encapsulated-…    · 8m ago
+```
 
 ## Requirements
 
-- tmux >= 3.0 (popups + format expansion)
-- `jq`
-- `fzf`
-- `claude` CLI (Claude Code) configured at `~/.claude/`
+`tmux ≥ 3.0`, `jq`, `fzf`, and Claude Code installed (`~/.claude/`).
 
-## Installation
+## Install
 
-Via [TPM](https://github.com/tmux-plugins/tpm), add to `~/.tmux.conf`:
+Via [TPM](https://github.com/tmux-plugins/tpm), add to your tmux config:
 
 ```tmux
 set -g @plugin 'pehota/tmux-claude-monitor'
+set -g status-right '#{@claude_status} | %H:%M'
 ```
 
-Then press `prefix + I` to fetch and source the plugin.
+Then `prefix + I`. Claude Code hooks are installed automatically on first load
+(a tmux toast confirms). Nothing else to do.
 
-### Activate the Claude Code hooks (one-time)
+## Use
 
-The plugin only knows about pane state because Claude Code tells it. Run:
+- **Status line** — `#{@claude_status}` renders as `󰚩 <total> (<attention>!)`.
+  The `(N!)` count is how many panes finished or got blocked while you weren't
+  looking. Empty when no Claude is running.
+- **Picker** — `prefix + C` opens a popup. Pick a pane → tmux switches to it
+  and clears its attention flag. Rebind with `set -g @claude-monitor-key 'X'`.
 
-```sh
-~/.tmux/plugins/tmux-claude-monitor/scripts/install_hooks.sh
-```
+  ![picker popup showing two running claude sessions](docs/picker.png)
 
-This merges `UserPromptSubmit`, `Stop`, and `Notification` hook entries into
-`~/.claude/settings.json` (a backup is written to
-`~/.claude/settings.json.bak.tmux-claude`). Re-running the installer is safe
+- **Session names** — sessions started with `claude -n my-task` show as
+  `my-task`; otherwise the auto-generated slug
+  (`encapsulated-dazzling-giraffe`) is used.
 
-- entries are tagged with a `"tmux-claude-monitor": true` marker so they get
-  replaced rather than duplicated.
+### State color key
 
-## Configuration
-
-Add the status indicator anywhere in your status line format:
-
-```tmux
-set -g status-right '#{@claude_status} %H:%M'
-```
-
-Open the popup picker with `prefix + C` (default). To rebind:
-
-```tmux
-set -g @claude-monitor-key 'X'
-```
-
-## How it works
-
-1. Each Claude Code pane sets `$TMUX_PANE` in its environment.
-2. On `UserPromptSubmit` the hook writes a `working` marker keyed by pane id.
-3. On `Stop` / `Notification` the marker is updated to `idle` or `attention`.
-4. `scripts/status_line.sh` aggregates the state files and emits a glyph
-   (e.g. 󰚩) plus counts for the status line.
-5. `scripts/detect.sh` powers the `fzf` popup, letting you switch to any
-   tracked pane.
+| Color          | State     | Means                                          |
+| -------------- | --------- | ---------------------------------------------- |
+| 🟡 bold yellow | `working` | Claude is generating                           |
+| 🟢 green       | `idle`    | Finished, waiting for next prompt              |
+| 🔴 bold red    | `waiting` | Blocked mid-task on a permission/input request |
+| ⚫ dim grey    | `unknown` | No hook has fired yet for this pane            |
 
 ## Uninstall
 
@@ -69,36 +56,64 @@ set -g @claude-monitor-key 'X'
 ~/.tmux/plugins/tmux-claude-monitor/scripts/uninstall_hooks.sh
 ```
 
-This strips every entry tagged with the `tmux-claude-monitor` marker from
-`~/.claude/settings.json`, preserving any other hooks you have configured.
-To remove the plugin itself, delete the TPM line and run `prefix + alt + u`.
+Strips only entries tagged `tmux-claude-monitor` from `~/.claude/settings.json`
+(other hooks untouched), deletes the auto-install marker. Then remove the
+`@plugin` line and `prefix + alt + u` to drop the plugin itself.
+
+For a fully nuclear uninstall (also clears runtime state and the TPM symlink):
+
+```sh
+~/.tmux/plugins/tmux-claude-monitor/uninstall.sh
+```
+
+## How it works
+
+Two decoupled layers sharing files in `~/.cache/tmux-claude/`:
+
+- **Claude side** — four hooks (`SessionStart`, `UserPromptSubmit`, `Stop`,
+  `Notification`) write per-pane JSON state on lifecycle events. Each file is
+  named `%N.json` where `%N` is the tmux pane id (from `$TMUX_PANE`).
+- **Tmux side** — `status_line.sh` polls those files on every status-interval
+  tick and emits the indicator. `picker.sh` reads them on demand for the fzf
+  popup. `detect.sh` finds claude processes by joining `tmux list-panes` with
+  a `ps` snapshot in a single awk pass.
+
+Neither side knows about the other directly — they communicate purely through
+the state files. Stale files (panes that no longer exist) get cleaned up by
+`detect.sh` automatically.
+
+See [`docs/architecture.md`](docs/architecture.md) for a detailed diagram.
+
+## Troubleshooting
+
+- **Picker shows nothing.** No Claude Code is running in any pane (the plugin
+  detects via `ps` ancestry walk from each tmux pane).
+- **Status line is empty.** Either no Claude is running or `jq` is missing
+  from tmux's `default-shell` `PATH`.
+- **A pane shows `unknown`.** The session predates the hook install. Submit
+  any prompt to fire a hook and populate the state.
+- **Hooks not firing.** Confirm `jq '.hooks' ~/.claude/settings.json` lists
+  the four event entries tagged `"tmux-claude-monitor": true`. If not,
+  re-run `scripts/install_hooks.sh` manually.
 
 ## File layout
 
 ```
-claude-monitor.tmux           # TPM entry point
+claude-monitor.tmux             # TPM entry, auto-installs hooks on first load
+uninstall.sh                    # full-uninstall helper
 scripts/
-  status_line.sh              # status-line renderer
-  detect.sh                   # popup picker (fzf)
-  install_hooks.sh            # merges hooks into ~/.claude/settings.json
-  uninstall_hooks.sh          # removes them
+  status_line.sh                # status-right indicator
+  picker.sh                     # fzf popup
+  detect.sh                     # pane → claude resolver, TSV emitter
+  install_hooks.sh              # jq-merge hooks into ~/.claude/settings.json
+  uninstall_hooks.sh            # remove them
   hooks/
-    on_prompt_submit.sh       # marks pane as working
-    on_stop.sh                # marks pane as idle
-    on_notification.sh        # marks pane as attention
-  lib/                        # shared helpers
+    on_session_start.sh         # capture session name
+    on_prompt_submit.sh         # state = working
+    on_stop.sh                  # state = idle, bell
+    on_notification.sh          # state = waiting (only if mid-task)
+  lib/
+    state.sh                    # JSON read/write helpers
+    panes.sh                    # tmux↔ps process-tree join
+docs/architecture.md            # detailed design
 ```
-
-## Troubleshooting
-
-- **No panes detected.** The hook scripts rely on `$TMUX_PANE` being set in
-  the Claude Code process's environment. Run `tmux show-environment` inside
-  the pane, or `printenv TMUX_PANE` from within the same shell where you
-  launch `claude` - if it is empty, launch `claude` from a tmux pane rather
-  than a detached terminal.
-- **Status line is empty.** Ensure `jq` is installed and on `PATH` for tmux's
-  shell (`tmux show-options -g default-shell`). The status script silently
-  no-ops if `jq` is missing.
-- **Hooks didn't fire.** Confirm `~/.claude/settings.json` contains entries
-  with `"tmux-claude-monitor": true` after running the installer, and that
-  the referenced paths exist and are executable.
